@@ -1,33 +1,93 @@
 import { useNavigate } from "react-router-dom";
 import Header from "./Header";
 
+export default function HeroPage() {
+  const navigate = useNavigate();
 
+  const actions = [
+    {
+      title: "Navigate",
+      subtitle: "Голосовая навигация и построение маршрута",
+      onClick: () => navigate("/nav"),
+    },
+    {
+      title: "AI Assistant",
+      subtitle: "Интеллектуальная помощь и голосовые сценарии",
+      onClick: () => navigate("/assistant"),
+    },
+    {
+      title: "Status Glasses",
+      subtitle: "Мониторинг очков, препятствий и команд",
+      onClick: () => navigate("/status"),
+    },
+    {
+      title: "Connect to Glasses",
+      subtitle: "Подключение ESP32 и настройка Wi-Fi",
+      onClick: () => navigate("/connect-glasses"),
+    },
+  ];
 
-export default function HeroSection(){
-    const navigate = useNavigate();
-    return(
-        <section className="w-full h-screen bg-gradient-to-t from-violet-500/30 to-violet-400/10 flex flex-col items-center justify-center overflow-hidden">
-            <Header />
+  return (
+    <section className="relative min-h-screen overflow-hidden bg-slate-950 text-white">
+      <Header />
 
-            <div className="absolute -z-20 w-[400px] h-[400px] top-0 right-30 rounded-full bg-radial from-white/60 via-violet-300 to-purple-500 blur-xl"></div>
+      <div className="absolute inset-0 -z-20">
+        <div className="absolute top-[-120px] left-[-80px] h-[320px] w-[320px] rounded-full bg-violet-500/30 blur-3xl" />
+        <div className="absolute right-[-80px] top-[120px] h-[340px] w-[340px] rounded-full bg-sky-500/20 blur-3xl" />
+        <div className="absolute bottom-[-100px] left-[25%] h-[300px] w-[300px] rounded-full bg-fuchsia-500/20 blur-3xl" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.08),transparent_35%)]" />
+      </div>
 
-            <div className="absolute -z-20 w-[400px] h-[400px] bottom-0 left-50 rounded-full bg-radial from-white/20 via-violet-300 to-sky-900/20 blur-xl"></div>
+      <div className="mx-auto flex min-h-screen w-full max-w-7xl flex-col justify-center px-6 pb-10 pt-28 lg:px-10">
+        <div className="mx-auto mb-10 max-w-3xl text-center">
+          <div className="mb-4 inline-flex items-center rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-slate-200 backdrop-blur">
+            ArunaEyes Smart Glasses Platform
+          </div>
 
-            
-            <div className="lg:w-1/3 w-8/9 h-1/2 grid grid-cols-2 items-center justify-center gap-2 text-white">
-                <button onClick={() => navigate("/nav")} className="w-full h-full bg-violet-200 border-1 border-violet-400 shadow-purple-500/40 shadow-md rounded-2xl hover:bg-slate-400 cursor-pointer transition-all duration-300">
-                    Navigate
-                </button>
-                <button onClick={() => navigate("/assistant")} className="w-full h-full bg-violet-200 border-1 border-violet-400 shadow-purple-500/40 shadow-md rounded-2xl hover:bg-slate-400 cursor-pointer transition-all duration-300">
-                    AI Asistent
-                </button>
-                <button onClick={() => navigate("/status")} className="w-full h-full bg-violet-200 border-1 border-violet-400 shadow-purple-500/40 shadow-md rounded-2xl hover:bg-slate-400 cursor-pointer transition-all duration-300">
-                    Status Glasses
-                </button>
-                <button className="w-full h-full bg-violet-200 border-1 border-violet-400 shadow-purple-500/40 shadow-md font-black text-2xl rounded-2xl hover:bg-slate-400 cursor-pointer transition-all duration-300">
-                    About
-                </button>
-            </div>
-        </section>
-    );
+          <h1 className="text-4xl font-black tracking-tight text-white sm:text-5xl lg:text-6xl">
+            Умные очки для навигации и голосовой помощи
+          </h1>
+
+          <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-slate-300 sm:text-lg">
+            Веб-приложение для управления очками ArunaEyes: подключение к
+            устройству, мониторинг препятствий, голосовые команды и навигация в
+            реальном времени.
+          </p>
+        </div>
+
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+          {actions.map((item) => (
+            <button
+              key={item.title}
+              onClick={item.onClick}
+              className="group relative overflow-hidden rounded-3xl border border-white/10 bg-white/5 p-6 text-left shadow-2xl shadow-black/20 backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-violet-300/30 hover:bg-white/10"
+            >
+              <div className="absolute inset-0 bg-gradient-to-br from-violet-400/10 via-transparent to-sky-400/10 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+
+              <div className="relative z-10 flex h-full min-h-[190px] flex-col justify-between">
+                <div>
+                  <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-white/10 text-lg font-bold text-violet-200">
+                    {item.title.charAt(0)}
+                  </div>
+
+                  <h2 className="text-xl font-bold text-white">
+                    {item.title}
+                  </h2>
+
+                  <p className="mt-3 text-sm leading-6 text-slate-300">
+                    {item.subtitle}
+                  </p>
+                </div>
+
+                <div className="mt-6 inline-flex items-center text-sm font-semibold text-violet-200 transition-all duration-300 group-hover:translate-x-1">
+                  Open module
+                  <span className="ml-2">→</span>
+                </div>
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
 }
