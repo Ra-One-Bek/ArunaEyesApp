@@ -4,10 +4,13 @@ const API_BASE =
   import.meta.env.VITE_BACKEND_URL?.replace(/\/$/, "") ??
   "http://localhost:4000/api";
 
+type CityMode = "astana" | "almaty" | "any";
+
 type BuildRoutePayload = {
   from: string;
   to: string;
   fromCoord?: LatLng;
+  cityMode?: CityMode;
 };
 
 function formatMeters(meters: number) {
@@ -17,6 +20,35 @@ function formatMeters(meters: number) {
 
   const km = meters / 1000;
   return `${km.toFixed(km < 10 ? 1 : 0)} км`;
+}
+
+export async function reverseGeocode(lat: number, lon: number) {
+  const apiKey = import.meta.env.VITE_GEOAPIFY_API_KEY;
+
+  const url = new URL("https://api.geoapify.com/v1/geocode/reverse");
+
+  url.searchParams.set("lat", String(lat));
+  url.searchParams.set("lon", String(lon));
+  url.searchParams.set("format", "json");
+  url.searchParams.set("apiKey", apiKey);
+
+  const res = await fetch(url.toString());
+
+  if (!res.ok) {
+    throw new Error("Не удалось определить адрес");
+  }
+
+  const data = await res.json();
+  const result = data?.results?.[0];
+
+  if (!result) return null;
+
+  return {
+    street: result.street,
+    housenumber: result.housenumber,
+    name: result.name,
+    city: result.city,
+  };
 }
 
 function formatDuration(seconds: number) {
@@ -36,28 +68,59 @@ function formatDuration(seconds: number) {
   return `${hours} ч ${restMinutes} мин`;
 }
 
-async function geocodePlace(query: string): Promise<LatLng | null> {
-  const url = new URL("https://api.geoapify.com/v1/geocode/search");
+function getCityLabel(cityMode: CityMode) {
+  switch (cityMode) {
+    case "astana":
+      return "Астана, Казахстан";
+    case "almaty":
+      return "Алматы, Казахстан";
+    default:
+      return "Казахстан";
+  }
+}
 
-  url.searchParams.set("text", query);
-  url.searchParams.set("format", "json");
-  url.searchParams.set("limit", "1");
+function buildSearchText(query: string, cityMode: CityMode) {
+  const trimmed = query.trim();
+  if (!trimmed) return trimmed;
+
+  const cityLabel = getCityLabel(cityMode);
+
+  const lower = trimmed.toLowerCase();
+  if (
+    lower.includes("астана") ||
+    lower.includes("алматы") ||
+    lower.includes("казахстан")
+  ) {
+    return trimmed;
+  }
+
+  return `${trimmed}, ${cityLabel}`;
+}
+
+async function geocodePlace(
+  query: string,
+  cityMode: CityMode = "any",
+): Promise<LatLng | null> {
+  const url = new URL("https://api.geoapify.com/v1/geocode/search");
 
   const apiKey = import.meta.env.VITE_GEOAPIFY_API_KEY;
   if (!apiKey) {
-    throw new Error(
-      "Не задан VITE_GEOAPIFY_API_KEY. Добавь его во фронтенд .env",
-    );
+    throw new Error("Не задан VITE_GEOAPIFY_API_KEY во фронтенд .env");
   }
 
+  url.searchParams.set("text", buildSearchText(query, cityMode));
+  url.searchParams.set("format", "json");
+  url.searchParams.set("limit", "1");
+  url.searchParams.set("filter", "countrycode:kz");
   url.searchParams.set("apiKey", apiKey);
 
-  const res = await fetch(url.toString());
-  if (!res.ok) {
-    throw new Error("Не удалось найти адрес назначения.");
+  const response = await fetch(url.toString());
+
+  if (!response.ok) {
+    throw new Error("Не удалось найти адрес.");
   }
 
-  const data = await res.json();
+  const data = await response.json();
   const item = data?.results?.[0];
 
   if (!item) {
@@ -94,14 +157,19 @@ function mapBackendRouteToFrontend(
 }
 
 export async function buildBackendRoute(params: BuildRoutePayload) {
-  const { from, to, fromCoord } = params;
+  const {
+    from,
+    to,
+    fromCoord,
+    cityMode = "any",
+  } = params;
 
-  const start = fromCoord ?? (await geocodePlace(from));
+  const start = fromCoord ?? (await geocodePlace(from, cityMode));
   if (!start) {
     throw new Error("Не удалось определить точку отправления.");
   }
 
-  const end = await geocodePlace(to);
+  const end = await geocodePlace(to, cityMode);
   if (!end) {
     throw new Error("Не удалось определить точку назначения.");
   }
@@ -121,7 +189,20 @@ export async function buildBackendRoute(params: BuildRoutePayload) {
   });
 
   if (!response.ok) {
-    throw new Error("Не удалось построить маршрут через backend.");
+    let message = "Не удалось построить маршрут через backend.";
+
+    try {
+      const errorData = await response.json();
+      if (errorData?.message) {
+        message = Array.isArray(errorData.message)
+          ? errorData.message.join(", ")
+          : errorData.message;
+      }
+    } catch {
+      // ignore
+    }
+
+    throw new Error(message);
   }
 
   const data = (await response.json()) as BuildRouteResponse;

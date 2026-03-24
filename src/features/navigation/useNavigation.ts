@@ -1,5 +1,5 @@
 ﻿import { useEffect, useMemo, useRef, useState } from "react";
-import { buildBackendRoute } from "./navigationApi";
+import { reverseGeocode, buildBackendRoute } from "./navigationApi";
 import { speakRu, stopSpeak } from "./tts";
 import type { LatLng, RouteResult, ViewMode } from "./types";
 
@@ -61,11 +61,13 @@ export function useNavigation() {
   const [userAddress, setUserAddress] = useState<string | null>(null);
   const [isBuilding, setIsBuilding] = useState(false);
   const [distanceToNextManeuver, setDistanceToNextManeuver] = useState<number | null>(null);
+  const [heading, setHeading] = useState<number | null>(null);
 
   const lastSpokenStepRef = useRef<number | null>(null);
   const lastPromptAtRef = useRef<number>(0);
   const offRouteCounterRef = useRef(0);
   const lastOffRouteAtRef = useRef(0);
+  const lastRebuildAtRef = useRef(0);
 
   const canBuild = from.trim().length > 0 && to.trim().length > 0;
 
@@ -107,27 +109,65 @@ export function useNavigation() {
         from: trimmedFrom,
         to: trimmedTo,
         fromCoord,
+        cityMode,
       });
 
       setRoute({
         ...result,
         offRoute: false,
       });
-      setIsNavigating(false);
+
       setActiveStepIndex(0);
       setDistanceToNextManeuver(null);
       setView("steps");
+
       lastSpokenStepRef.current = null;
       offRouteCounterRef.current = 0;
+
+      return result;
     } catch (err: any) {
       setError(err?.message ?? "Не удалось построить маршрут.");
+      return null;
     } finally {
       setIsBuilding(false);
     }
   };
 
   const buildRoute = async () => {
+    setIsNavigating(false);
     await buildRouteFromValues(from, to);
+  };
+
+  const rebuildRouteFromCurrentPosition = async (current: LatLng) => {
+    if (!route) return;
+
+    const now = Date.now();
+
+    if (now - lastRebuildAtRef.current < 15000) {
+      return;
+    }
+
+    lastRebuildAtRef.current = now;
+
+    try {
+      speakRu("Перестраиваю маршрут");
+
+      const rebuilt = await buildRouteFromValues("Мое местоположение", route.to, current);
+
+      if (rebuilt) {
+        setIsNavigating(true);
+        setActiveStepIndex(0);
+
+        const firstStep = rebuilt.steps[0];
+        if (firstStep) {
+          speakRu(firstStep.voiceHint ?? firstStep.instruction);
+          lastSpokenStepRef.current = 0;
+          lastPromptAtRef.current = Date.now();
+        }
+      }
+    } catch (e) {
+      console.error("Rebuild route error:", e);
+    }
   };
 
   const start = () => {
@@ -209,13 +249,40 @@ export function useNavigation() {
     }
 
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
+      async (pos) => {
         const lat = pos.coords.latitude;
         const lon = pos.coords.longitude;
 
         setUserCoord([lat, lon]);
-        setUserAddress(`${lat.toFixed(5)}, ${lon.toFixed(5)}`);
-        speakRu(`Ваши координаты: широта ${lat.toFixed(5)}, долгота ${lon.toFixed(5)}`);
+
+        if (typeof pos.coords.heading === "number" && !Number.isNaN(pos.coords.heading)) {
+          setHeading(pos.coords.heading);
+        }
+
+        try {
+          const place = await reverseGeocode(lat, lon);
+
+          let text = "";
+
+          if (place?.name) {
+            text = `Вы находитесь рядом с ${place.name}`;
+          } else if (place?.street) {
+            text = `Вы находитесь на улице ${place.street}`;
+            if (place.housenumber) {
+              text += `, дом ${place.housenumber}`;
+            }
+          } else {
+            text = "Не удалось определить точный адрес";
+          }
+
+          setUserAddress(text);
+          speakRu(text);
+        } catch (e) {
+          const fallback = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+
+          setUserAddress(fallback);
+          speakRu("Не удалось определить адрес, сообщаю координаты");
+        }
       },
       () => {
         setError("Не удалось получить геолокацию.");
@@ -231,6 +298,9 @@ export function useNavigation() {
     const watchId = navigator.geolocation.watchPosition(
       (pos) => {
         const current: LatLng = [pos.coords.latitude, pos.coords.longitude];
+        if (typeof pos.coords.heading === "number" && !Number.isNaN(pos.coords.heading)) {
+          setHeading(pos.coords.heading);
+        }
         setUserCoord(current);
         setUserAddress(`${current[0].toFixed(5)}, ${current[1].toFixed(5)}`);
 
@@ -240,6 +310,7 @@ export function useNavigation() {
           offRouteCounterRef.current += 1;
         } else {
           offRouteCounterRef.current = 0;
+
           if (route.offRoute) {
             setRoute((prev) => (prev ? { ...prev, offRoute: false } : prev));
           }
@@ -252,6 +323,8 @@ export function useNavigation() {
             setRoute((prev) => (prev ? { ...prev, offRoute: true } : prev));
             speakRu("Вы отклонились от маршрута");
             lastOffRouteAtRef.current = now;
+
+            void rebuildRouteFromCurrentPosition(current);
           }
         }
 
@@ -307,6 +380,7 @@ export function useNavigation() {
   return {
     userCoord,
     userAddress,
+    heading,
     whereAmI,
     cityMode,
     setCityMode,

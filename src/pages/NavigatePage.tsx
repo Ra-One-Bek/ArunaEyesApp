@@ -351,6 +351,7 @@ export default function NavigatePage() {
                   userCoord={nav.userCoord}
                   userAddress={nav.userAddress}
                   activeManeuver={nav.activeManeuver}
+                  heading={nav.heading}
                 />
               ) : (
                 <StepsPanel

@@ -1,4 +1,5 @@
 ﻿import { useEffect, useMemo } from "react";
+import L from "leaflet";
 import {
   CircleMarker,
   MapContainer,
@@ -21,16 +22,48 @@ function FitBounds({ points }: { points: LatLng[] }) {
   return null;
 }
 
+function createUserIcon(heading: number | null) {
+  const rotation = heading ?? 0;
+
+  return L.divIcon({
+    className: "custom-user-heading-icon",
+    html: `
+      <div style="
+        width: 28px;
+        height: 28px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      ">
+        <div style="
+          width: 0;
+          height: 0;
+          border-left: 10px solid transparent;
+          border-right: 10px solid transparent;
+          border-bottom: 20px solid #2563eb;
+          transform: rotate(${rotation}deg);
+          transform-origin: center center;
+          filter: drop-shadow(0 1px 2px rgba(0,0,0,0.35));
+        "></div>
+      </div>
+    `,
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+  });
+}
+
 export function MapPanel({
   route,
   userCoord,
   userAddress,
   activeManeuver,
+  heading,
 }: {
   route: RouteResult | null;
   userCoord?: LatLng | null;
   userAddress?: string | null;
   activeManeuver?: LatLng | null;
+  heading?: number | null;
 }) {
   const center = useMemo<LatLng>(() => {
     if (userCoord) return userCoord;
@@ -96,11 +129,12 @@ export function MapPanel({
           ) : null}
 
           {userCoord ? (
-            <CircleMarker center={userCoord} radius={8}>
+            <Marker position={userCoord} icon={createUserIcon(heading ?? null)}>
               <Popup>
                 Вы здесь{userAddress ? `: ${userAddress}` : ""}
+                {typeof heading === "number" ? ` · направление: ${Math.round(heading)}°` : ""}
               </Popup>
-            </CircleMarker>
+            </Marker>
           ) : null}
 
           {activeManeuver ? (
