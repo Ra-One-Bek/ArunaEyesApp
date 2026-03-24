@@ -85,8 +85,12 @@ export default function NavigatePage() {
   const recognitionRef = useRef<SpeechRecognitionType | null>(null);
 
   const miniAiRouteSummary = useMemo(() => summarizeRoute(nav.route), [nav.route]);
+
   const miniAiCurrentStep = useMemo(() => {
-    if (!nav.activeStep) return "Постройте маршрут, и мини-ИИ кратко объяснит текущий шаг.";
+    if (!nav.activeStep) {
+      return "Постройте маршрут, и мини-ИИ кратко объяснит текущий шаг.";
+    }
+
     return simplifyInstruction(nav.activeStep.instruction);
   }, [nav.activeStep]);
 
@@ -147,7 +151,7 @@ export default function NavigatePage() {
 
     if (mode === "where") {
       nav.setView("map");
-      nav.whereAmI?.();
+      void nav.whereAmI?.();
       return;
     }
 
@@ -163,7 +167,9 @@ export default function NavigatePage() {
 
   function startVoiceRouteListening() {
     if (!canUseSTT) {
-      setVoiceError("Браузер не поддерживает распознавание речи. Используйте Chrome или Edge.");
+      setVoiceError(
+        "Браузер не поддерживает распознавание речи. Используйте Chrome или Edge."
+      );
       return;
     }
 
@@ -196,7 +202,8 @@ export default function NavigatePage() {
     const parsed = parseVoiceRoute(transcript);
 
     if (!parsed) {
-      const msg = "Не удалось распознать маршрут. Скажите так: Маршрут Сарайшык 5Е до Мега Силквей.";
+      const msg =
+        "Не удалось распознать маршрут. Скажите так: Маршрут Сарайшык 5Е до Мега Силквей.";
       setVoiceHint(msg);
       setVoiceError(msg);
       speakRu(msg);
@@ -214,8 +221,9 @@ export default function NavigatePage() {
         fromLabel = "Мое местоположение";
       }
 
-      nav.buildRouteFromValues(fromLabel, parsed.to, fromCoord);
+      await nav.buildRouteFromValues(fromLabel, parsed.to, fromCoord);
       nav.setView("steps");
+
       const msg = `Строю маршрут от ${fromLabel} до ${parsed.to}.`;
       setVoiceHint(msg);
       speakRu(msg);
@@ -236,6 +244,7 @@ export default function NavigatePage() {
             <h1 className="text-2xl font-semibold text-slate-900">Навигация</h1>
             <p className="text-sm text-slate-600">Экран построения маршрута</p>
           </div>
+
           <ViewToggle view={nav.view} onChange={nav.setView} />
         </header>
 
@@ -270,7 +279,7 @@ export default function NavigatePage() {
                   <button
                     type="button"
                     onClick={stopVoiceRouteListening}
-                    className="w-full rounded-xl bg-rose-600 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-700 transition"
+                    className="w-full rounded-xl bg-rose-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-rose-700"
                   >
                     Остановить прослушивание
                   </button>
@@ -297,6 +306,18 @@ export default function NavigatePage() {
                 {nav.error ? (
                   <div className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-red-100">
                     {nav.error}
+                  </div>
+                ) : null}
+
+                {nav.route?.offRoute ? (
+                  <div className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800 ring-1 ring-amber-100">
+                    Вы отклонились от маршрута
+                  </div>
+                ) : null}
+
+                {nav.distanceToNextManeuver !== null && nav.isNavigating ? (
+                  <div className="rounded-xl bg-indigo-50 px-3 py-2 text-sm text-indigo-800 ring-1 ring-indigo-100">
+                    До следующего манёвра: {Math.round(nav.distanceToNextManeuver)} м
                   </div>
                 ) : null}
 
@@ -327,10 +348,9 @@ export default function NavigatePage() {
               {nav.view === "map" ? (
                 <MapPanel
                   route={nav.route}
-                  onRouteUpdate={nav.patchRoute}
-                  cityMode={nav.cityMode}
                   userCoord={nav.userCoord}
                   userAddress={nav.userAddress}
+                  activeManeuver={nav.activeManeuver}
                 />
               ) : (
                 <StepsPanel
@@ -352,7 +372,8 @@ export default function NavigatePage() {
             </div>
 
             <div className="mt-3 text-xs text-slate-500">
-              Голосовой формат: "Маршрут Сарайшык 5Е до Мега Силквей" или "Маршрут мое местоположение до Мега Силквей".
+              Голосовой формат: "Маршрут Сарайшык 5Е до Мега Силквей" или
+              "Маршрут мое местоположение до Мега Силквей".
             </div>
           </div>
         </div>
